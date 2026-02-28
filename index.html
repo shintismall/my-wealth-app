@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Wealth Ultra Pro</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/5968/5968260.png">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --btc: #f7931a; --red: #d9534f; --green: #28a745; --blue: #3498db; --tw: #e63946; --us: #1d3557; --dark: #1a1a1a; --bg: #f4f7f6; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 0; color: #333; }
+        
+        /* 導覽列 */
+        .nav { display: flex; background: var(--dark); padding: 5px; position: sticky; top: 0; z-index: 1000; overflow-x: auto; gap: 5px; }
+        .nav-btn { color: #888; border: none; background: none; font-size: 0.85em; cursor: pointer; padding: 12px 10px; font-weight: bold; white-space: nowrap; }
+        .nav-btn.active { color: white; border-bottom: 3px solid var(--btc); }
+
+        .container { max-width: 600px; margin: 15px auto; padding: 0 10px 100px; }
+        .card { background: white; padding: 18px; border-radius: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .sw-btn { padding: 6px 15px; border: 1px solid #ddd; border-radius: 20px; background: white; cursor: pointer; font-size: 0.8em; font-weight: bold; }
+        .sw-btn.active { background: var(--dark); color: white; }
+
+        .summary-banner { background: #2c3e50; color: white; padding: 18px; border-radius: 15px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .sum-item { display: flex; flex-direction: column; }
+        .sum-label { font-size: 0.7em; color: #bdc3c7; margin-bottom: 4px; }
+        .sum-val { font-size: 1.1em; font-weight: bold; }
+
+        .section-title { font-size: 0.95em; font-weight: bold; color: #444; margin: 20px 0 10px; border-left: 5px solid var(--btc); padding-left: 10px; }
+        
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.9em; box-sizing: border-box; }
+        .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #eee; }
+        table { width: 100%; border-collapse: collapse; background: white; font-size: 0.85em; }
+        th, td { padding: 12px 5px; border-bottom: 1px solid #eee; text-align: left; }
+        
+        .td-input { border: 1px solid transparent; background: none; font-size: 1em; width: 100%; min-width: 60px; color: inherit; padding: 4px; box-sizing: border-box;}
+        .td-input:focus { border: 1px solid var(--blue); background: #fff; outline: none; border-radius: 4px; }
+
+        .pos { color: var(--green); font-weight: bold; } .neg { color: var(--red); font-weight: bold; }
+        .tab-content { display: none; } .tab-content.active { display: block; }
+        
+        button { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-main { background: var(--blue); color: white; width: 100%; }
+        .btn-del { background: #eee; color: #999; padding: 4px 8px; font-size: 0.75em; border-radius: 4px; }
+        
+        /* 自定義輸入框顯示動畫 */
+        .custom-input-box { display: none; margin-top: 10px; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="nav">
+    <button class="nav-btn active" onclick="switchTab('tab-all')">📊 總體看板</button>
+    <button class="nav-btn" onclick="switchTab('tab-btc')">₿ BTC 定投</button>
+    <button class="nav-btn" onclick="switchTab('tab-crypto')">🪙 加密總覽</button>
+    <button class="nav-btn" onclick="switchTab('tab-tw')">📈 台股資產</button>
+    <button class="nav-btn" onclick="switchTab('tab-us')">🇺🇸 美股資產</button>
+</div>
+
+<div class="container">
+    <div class="top-bar">
+        <div id="update-time" style="font-size:0.7em; color:#888;">正在獲取行情...</div>
+        <div>
+            <button id="btn-usd" class="sw-btn active" onclick="setCurrency('USD')">USD</button>
+            <button id="btn-twd" class="sw-btn" onclick="setCurrency('TWD')">TWD</button>
+        </div>
+    </div>
+
+    <div id="tab-all" class="tab-content active">
+        <div class="summary-banner" style="background: linear-gradient(135deg, #1a1a1a, #444);">
+            <div class="sum-item"><span class="sum-label">全球總投入成本</span><span id="all-cost" class="sum-val">--</span></div>
+            <div class="sum-item"><span class="sum-label">當下資產總額</span><span id="all-net-worth" class="sum-val">--</span></div>
+            <div class="sum-item"><span class="sum-label">全球總報酬率</span><span id="all-roi" class="sum-val">--</span></div>
+            <div class="sum-item"><span class="sum-label">總報酬額 (P/L)</span><span id="all-profit" class="sum-val">--</span></div>
+        </div>
+        <div class="card" style="text-align:center;">
+            <div class="section-title">資產配置比例</div>
+            <canvas id="totalChart"></canvas>
+        </div>
+        <div class="card">
+            <div class="section-title">資產摘要細節</div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>類別</th><th>投入成本</th><th>資產總額</th><th>報酬率</th></tr></thead>
+                    <tbody id="all-summary-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-btc" class="tab-content">
+        <div class="card">
+            <div id="btc-live-p" style="text-align:center; font-size:1.8em; font-weight:800; color:var(--btc); margin-bottom:15px;">--</div>
+            <div class="summary-banner" style="background:var(--dark);">
+                <div class="sum-item"><span class="sum-label">BTC 總數量</span><span id="btc-qty-sum" class="sum-val">--</span></div>
+                <div class="sum-item"><span class="sum-label">平均成本</span><span id="btc-avg-sum" class="sum-val">--</span></div>
+                <div class="sum-item"><span class="sum-label">BTC ROI</span><span id="btc-roi-sum" class="sum-val">--</span></div>
+                <div class="sum-item"><span class="sum-label">BTC 市值</span><span id="btc-val-sum" class="sum-val">--</span></div>
+            </div>
+            <div class="section-title">定投策略建議</div>
+            <div style="background:#f0f7ff; padding:15px; border-radius:12px; border:1px solid #d0e7ff; margin-bottom:15px;">
+                閾值：漲跌 <input type="number" id="btc-th" style="width:50px; text-align:center; border:none; border-bottom:1px solid blue;" value="7"> % 即變動
+                <button class="btn-main" style="background:var(--btc); margin-top:10px;" onclick="calcBTCStrategy()">計算建議金額</button>
+                <div id="btc-hint" style="display:none; margin-top:10px; font-weight:bold; color:var(--blue);">建議：$<span id="btc-adv"></span></div>
+            </div>
+            <div class="table-wrap">
+                <table><thead><tr><th>日期</th><th>單價</th><th>金額</th><th>ROI</th><th>操作</th></tr></thead><tbody id="btc-body"></tbody></table>
+            </div>
+            <button class="btn-main" style="margin-top:15px;" onclick="addBTCRecord()">新增投資紀錄</button>
+        </div>
+        <div class="card">
+            <div class="section-title">未來 10 年增長模擬</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; background:#f1f3f5; padding:15px; border-radius:12px; margin-bottom:15px;">
+                <div><label style="font-size:0.75em; font-weight:bold;">悲觀 %</label><input type="number" id="rp" value="10" oninput="renderAll()"></div>
+                <div><label style="font-size:0.75em; font-weight:bold;">中立 %</label><input type="number" id="rn" value="35" oninput="renderAll()"></div>
+                <div><label style="font-size:0.75em; font-weight:bold;">樂觀 %</label><input type="number" id="ro" value="65" oninput="renderAll()"></div>
+            </div>
+            <canvas id="btcChart"></canvas>
+            <div class="table-wrap" id="btc-proj-table" style="margin-top:15px;"></div>
+        </div>
+    </div>
+
+    <div id="tab-crypto" class="tab-content">
+        <div class="summary-banner" id="cry-banner"></div>
+        <div class="card">
+            <div class="table-wrap"><table><thead><tr><th>幣種</th><th>數量</th><th>總成本</th><th>市值</th><th>ROI</th><th>操作</th></tr></thead><tbody id="crypto-body"></tbody></table></div>
+        </div>
+        <div class="card">
+            <div class="section-title">新增其他代幣</div>
+            <select id="c-sel" onchange="toggleCustom('c', this.value)">
+                <option value="ethereum">Ethereum (ETH)</option>
+                <option value="solana">Solana (SOL)</option>
+                <option value="binancecoin">BNB (BNB)</option>
+                <option value="cardano">Cardano (ADA)</option>
+                <option value="ripple">XRP (XRP)</option>
+                <option value="dogecoin">Dogecoin (DOGE)</option>
+                <option value="chainlink">Chainlink (LINK)</option>
+                <option value="snek">Snek (SNEK)</option>
+                <option value="custom">✍️ 自定義...</option>
+            </select>
+            <input type="text" id="c-custom" class="custom-input-box" placeholder="輸入代幣代號 (如 PEPE)">
+            
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px; margin-bottom:10px;">
+                <input type="number" id="c-q" placeholder="持有數量">
+                <input type="number" id="c-c" placeholder="總成本 (USD)">
+            </div>
+            <button class="btn-main" onclick="saveManualAsset('cry')">存入加密庫存</button>
+        </div>
+    </div>
+
+    <div id="tab-tw" class="tab-content">
+        <div class="summary-banner" id="tw-banner" style="background:var(--tw);"></div>
+        <div class="card">
+            <div class="table-wrap"><table><thead><tr><th>股票</th><th>股數</th><th>總成本</th><th>市值</th><th>ROI</th><th>操作</th></tr></thead><tbody id="tw-body"></tbody></table></div>
+        </div>
+        <div class="card">
+            <div class="section-title">新增台股資產</div>
+            <select id="tw-sel" onchange="toggleCustom('tw', this.value)">
+                <option value="2330 台積電">2330 台積電</option>
+                <option value="2317 鴻海">2317 鴻海</option>
+                <option value="2454 聯發科">2454 聯發科</option>
+                <option value="2308 台達電">2308 台達電</option>
+                <option value="2881 富邦金">2881 富邦金</option>
+                <option value="0050 元大台灣50">0050 元大台灣50</option>
+                <option value="0056 元大高股息">0056 元大高股息</option>
+                <option value="00878 國泰永續">00878 國泰永續高股息</option>
+                <option value="custom">✍️ 自定義...</option>
+            </select>
+            <input type="text" id="tw-custom" class="custom-input-box" placeholder="輸入名稱 (如 2603 長榮)">
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px; margin-bottom:10px;">
+                <input type="number" id="tw-q" placeholder="持有股數">
+                <input type="number" id="tw-c" placeholder="總成本 (TWD)">
+            </div>
+            <button class="btn-main" style="background:var(--tw)" onclick="saveManualAsset('tw')">存入台股庫存</button>
+        </div>
+    </div>
+
+    <div id="tab-us" class="tab-content">
+        <div class="summary-banner" id="us-banner" style="background:var(--us);"></div>
+        <div class="card">
+            <div class="table-wrap"><table><thead><tr><th>代號</th><th>股數</th><th>總成本</th><th>市值</th><th>ROI</th><th>操作</th></tr></thead><tbody id="us-body"></tbody></table></div>
+        </div>
+        <div class="card">
+            <div class="section-title">新增美股資產</div>
+            <select id="us-sel" onchange="toggleCustom('us', this.value)">
+                <option value="NVDA">NVDA (NVIDIA)</option>
+                <option value="AAPL">AAPL (Apple)</option>
+                <option value="MSFT">MSFT (Microsoft)</option>
+                <option value="TSLA">TSLA (Tesla)</option>
+                <option value="GOOGL">GOOGL (Google)</option>
+                <option value="AMZN">AMZN (Amazon)</option>
+                <option value="META">META (Meta)</option>
+                <option value="MSTR">MSTR (MicroStrategy)</option>
+                <option value="COIN">COIN (Coinbase)</option>
+                <option value="custom">✍️ 自定義...</option>
+            </select>
+            <input type="text" id="us-custom" class="custom-input-box" placeholder="輸入代號 (如 PLTR)">
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px; margin-bottom:10px;">
+                <input type="number" id="us-q" placeholder="持有股數">
+                <input type="number" id="us-c" placeholder="總成本 (USD)">
+            </div>
+            <button class="btn-main" style="background:var(--us)" onclick="saveManualAsset('us')">存入美股庫存</button>
+        </div>
+    </div>
+
+    <div class="card" style="border: 2px dashed #ccc; background: #fdfdfd; margin-top: 30px;">
+        <div class="section-title">💾 數據備份與還原</div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <button onclick="exportData()" style="background:#555; color:white;">匯出數據代碼</button>
+            <button onclick="importData()" style="background:#999; color:white;">貼上還原代碼</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currency = 'USD', fx = 32.5;
+    let btcData = JSON.parse(localStorage.getItem('ultra_btc') || '[]');
+    let cryData = JSON.parse(localStorage.getItem('ultra_cry') || '{}');
+    let twData = JSON.parse(localStorage.getItem('ultra_tw') || '{}');
+    let usData = JSON.parse(localStorage.getItem('ultra_us') || '{}');
+    
+    // API & 預設價格 (增加預設清單以支援選單)
+    let apiPrices = { bitcoin:{usd:0} };
+    let stockPrices = { 
+        "2330 台積電": 1050, "2317 鴻海": 210, "2454 聯發科": 1250, "2308 台達電": 380, "2881 富邦金": 90,
+        "0050 元大台灣50": 195, "0056 元大高股息": 38, "00878 國泰永續": 23,
+        "NVDA": 145, "AAPL": 230, "MSFT": 420, "TSLA": 350, "GOOGL": 180, "AMZN": 190, "META": 550, "MSTR": 380, "COIN": 250
+    };
+    let pieChartObj = null, btcChartObj = null;
+
+    async function fetchData() {
+        try {
+            // 抓取比較多的幣種以支援下拉選單
+            const ids = 'bitcoin,ethereum,solana,binancecoin,cardano,ripple,dogecoin,chainlink,snek';
+            const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd,twd`);
+            apiPrices = await res.json();
+            fx = apiPrices.bitcoin.twd / apiPrices.bitcoin.usd;
+            document.getElementById('update-time').innerText = '市場同步: ' + new Date().toLocaleTimeString();
+            renderAll();
+        } catch(e) { console.error("API error"); }
+    }
+
+    function renderAll() {
+        const r = currency === 'USD' ? 1 : fx;
+        const sym = currency === 'USD' ? '$' : 'NT$';
+
+        // 1. BTC (可編輯)
+        const bp = apiPrices.bitcoin.usd;
+        let bQty = 0, bCost = 0;
+        const bBody = document.getElementById('btc-body'); bBody.innerHTML = '';
+        btcData.forEach((d, i) => {
+            bQty += (d.a / d.p); bCost += d.a;
+            const roi = ((bp - d.p) / d.p * 100).toFixed(1);
+            bBody.innerHTML += `<tr>
+                <td><input class="td-input" type="date" value="${d.d}" onchange="updateBTC(${i},'d',this.value)"></td>
+                <td><input class="td-input" type="number" value="${d.p}" onchange="updateBTC(${i},'p',parseFloat(this.value))"></td>
+                <td><input class="td-input" type="number" value="${d.a}" onchange="updateBTC(${i},'a',parseFloat(this.value))"></td>
+                <td class="${roi>=0?'pos':'neg'}">${roi}%</td>
+                <td><button class="btn-del" onclick="delItem('btc',${i})">X</button></td>
+            </tr>`;
+        });
+        const bVal = bQty * bp;
+        document.getElementById('btc-live-p').innerText = sym + Math.round(bp * r).toLocaleString();
+        document.getElementById('btc-qty-sum').innerText = bQty.toFixed(4);
+        document.getElementById('btc-avg-sum').innerText = sym + Math.round((bCost/bQty||0)*r).toLocaleString();
+        document.getElementById('btc-val-sum').innerText = sym + Math.round(bVal * r).toLocaleString();
+        document.getElementById('btc-roi-sum').innerText = bCost>0 ? (((bVal-bCost)/bCost*100).toFixed(2) + '%') : '0.00%';
+        if(bQty > 0) updateBTCChart(bVal, r, sym);
+
+        // 2. 加密總覽 (可編輯數量與成本)
+        let cV = bVal, cC = bCost;
+        const cryBody = document.getElementById('crypto-body');
+        cryBody.innerHTML = `<tr><td><b>BTC</b></td><td>${bQty.toFixed(4)}</td><td>${sym}${Math.round(bCost*r).toLocaleString()}</td><td>${sym}${Math.round(bVal*r).toLocaleString()}</td><td class="${bVal>=bCost?'pos':'neg'}">${bCost>0?(((bVal-bCost)/bCost*100).toFixed(1)):0}%</td><td>-</td></tr>`;
+        for(let key in cryData) {
+            const p = apiPrices[key.toLowerCase()] ? apiPrices[key.toLowerCase()].usd : 0; // 自定義幣種若無API則價格為0，需注意
+            // 如果是清單內的幣種，用 API 價格，否則用一個假定價格(或需手動輸入價格功能，目前先維持只抓API清單)
+            // *修正邏輯*：為了支援自定義幣種顯示市值，若 API 沒抓到，暫時用成本倒推或顯示0
+            const currentP = p > 0 ? p : (cryData[key].c / cryData[key].q || 0); 
+            const val = cryData[key].q * currentP; 
+            cV += val; cC += cryData[key].c;
+            const roi = cryData[key].c > 0 ? ((val - cryData[key].c) / cryData[key].c * 100).toFixed(1) : "0.0";
+            
+            cryBody.innerHTML += `<tr>
+                <td><b>${key}</b></td>
+                <td><input class="td-input" type="number" value="${cryData[key].q}" onchange="updateManual('cry','${key}','q',this.value)"></td>
+                <td><input class="td-input" type="number" value="${cryData[key].c}" onchange="updateManual('cry','${key}','c',this.value)"></td>
+                <td>${sym}${Math.round(val*r).toLocaleString()}</td>
+                <td class="${roi>=0?'pos':'neg'}">${roi}%</td>
+                <td><button class="btn-del" onclick="delItem('cry','${key}')">X</button></td>
+            </tr>`;
+        }
+
+        let twV = 0, twC = 0;
+        const twBody = document.getElementById('tw-body'); twBody.innerHTML = '';
+        for(let s in twData) {
+            const p = stockPrices[s] || 100; // 自定義股票預設100，或需串接API
+            const valTWD = twData[s].q * p;
+            twV += valTWD; twC += twData[s].c;
+            const roi = twData[s].c > 0 ? ((valTWD - twData[s].c) / twData[s].c * 100).toFixed(1) : "0.0";
+            const disp = currency === 'USD' ? (valTWD/fx) : valTWD;
+            twBody.innerHTML += `<tr>
+                <td><b>${s}</b></td>
+                <td><input class="td-input" type="number" value="${twData[s].q}" onchange="updateManual('tw','${s}','q',this.value)"></td>
+                <td><input class="td-input" type="number" value="${twData[s].c}" onchange="updateManual('tw','${s}','c',this.value)"></td>
+                <td>${sym}${Math.round(disp).toLocaleString()}</td>
+                <td class="${roi>=0?'pos':'neg'}">${roi}%</td>
+                <td><button class="btn-del" onclick="delItem('tw','${s}')">X</button></td>
+            </tr>`;
+        }
+
+        let usV = 0, usC = 0;
+        const usBody = document.getElementById('us-body'); usBody.innerHTML = '';
+        for(let s in usData) {
+            const p = stockPrices[s] || 150;
+            const valUSD = usData[s].q * p;
+            usV += valUSD; usC += usData[s].c;
+            const roi = usData[s].c > 0 ? ((valUSD - usData[s].c) / usData[s].c * 100).toFixed(1) : "0.0";
+            const disp = currency === 'TWD' ? (valUSD*fx) : valUSD;
+            usBody.innerHTML += `<tr>
+                <td><b>${s}</b></td>
+                <td><input class="td-input" type="number" value="${usData[s].q}" onchange="updateManual('us','${s}','q',this.value)"></td>
+                <td><input class="td-input" type="number" value="${usData[s].c}" onchange="updateManual('us','${s}','c',this.value)"></td>
+                <td>${sym}${Math.round(disp).toLocaleString()}</td>
+                <td class="${roi>=0?'pos':'neg'}">${roi}%</td>
+                <td><button class="btn-del" onclick="delItem('us','${s}')">X</button></td>
+            </tr>`;
+        }
+
+        // 3. 總看板
+        const totalNetUSD = cV + usV + (twV/fx);
+        const totalCostUSD = cC + usC + (twC/fx);
+        const profitUSD = totalNetUSD - totalCostUSD;
+        const totalROI = totalCostUSD > 0 ? (profitUSD / totalCostUSD * 100) : 0;
+
+        document.getElementById('all-cost').innerText = sym + Math.round(totalCostUSD * r).toLocaleString();
+        document.getElementById('all-net-worth').innerText = sym + Math.round(totalNetUSD * r).toLocaleString();
+        document.getElementById('all-profit').innerText = sym + Math.round(profitUSD * r).toLocaleString();
+        document.getElementById('all-profit').className = 'sum-val ' + (profitUSD >= 0 ? 'pos' : 'neg');
+        document.getElementById('all-roi').innerText = totalROI.toFixed(2) + '%';
+        document.getElementById('all-roi').className = 'sum-val ' + (totalROI >= 0 ? 'pos' : 'neg');
+
+        document.getElementById('all-summary-body').innerHTML = `
+            <tr><td>加密貨幣</td><td>${sym}${Math.round(cC*r).toLocaleString()}</td><td>${sym}${Math.round(cV*r).toLocaleString()}</td><td class="${cV>=cC?'pos':'neg'}">${cC>0?(((cV-cC)/cC*100).toFixed(1)):0}%</td></tr>
+            <tr><td>台股資產</td><td>${sym}${Math.round(twC*(currency==='USD'?1/fx:1)).toLocaleString()}</td><td>${sym}${Math.round(twV*(currency==='USD'?1/fx:1)).toLocaleString()}</td><td class="${twV>=twC?'pos':'neg'}">${twC>0?(((twV-twC)/twC*100).toFixed(1)):0}%</td></tr>
+            <tr><td>美股資產</td><td>${sym}${Math.round(usC*(currency==='TWD'?fx:1)).toLocaleString()}</td><td>${sym}${Math.round(usV*(currency==='TWD'?fx:1)).toLocaleString()}</td><td class="${usV>=usC?'pos':'neg'}">${usC>0?(((usV-usC)/usC*100).toFixed(1)):0}%</td></tr>
+        `;
+
+        if(pieChartObj) pieChartObj.destroy();
+        pieChartObj = new Chart(document.getElementById('totalChart'), {
+            type: 'doughnut',
+            data: { labels:['加密','台股','美股'], datasets:[{data:[cV, twV/fx, usV], backgroundColor:['#f7931a','#e63946','#1d3557']}] },
+            options: { plugins:{legend:{position:'bottom'}} }
+        });
+
+        renderSubBanner('cry', cV*r, cC*r, sym);
+        renderSubBanner('tw', twV*(currency==='USD'?1/fx:1), twC*(currency==='USD'?1/fx:1), sym);
+        renderSubBanner('us', usV*(currency==='TWD'?fx:1), usC*(currency==='TWD'?fx:1), sym);
+    }
+
+    function renderSubBanner(id, val, cost, sym) {
+        const p = val - cost, roi = cost>0?(p/cost*100):0;
+        const target = document.getElementById(id+'-banner');
+        if(target) target.innerHTML = `<div class="sum-item"><span class="sum-label">市值總額</span><span class="sum-val">${sym}${Math.round(val).toLocaleString()}</span></div><div class="sum-item"><span class="sum-label">投入成本</span><span class="sum-val">${sym}${Math.round(cost).toLocaleString()}</span></div><div class="sum-item"><span class="sum-label">ROI</span><span class="sum-val ${p>=0?'pos':'neg'}">${roi.toFixed(1)}%</span></div>`;
+    }
+
+    // --- 功能函數 ---
+    function toggleCustom(type, val) {
+        document.getElementById(type + '-custom').style.display = (val === 'custom') ? 'block' : 'none';
+    }
+
+    function updateBTCChart(start, r, sym) {
+        const rp = parseFloat(document.getElementById('rp').value)/100 || 0.1;
+        const rn = parseFloat(document.getElementById('rn').value)/100 || 0.35;
+        const ro = parseFloat(document.getElementById('ro').value)/100 || 0.65;
+        const years = [0,1,3,5,10];
+        const datasets = [rp, rn, ro].map(rate => years.map(y => start * Math.pow(1+rate, y)));
+        if(btcChartObj) btcChartObj.destroy();
+        btcChartObj = new Chart(document.getElementById('btcChart'), { type:'line', data:{labels:['0y','1y','3y','5y','10y'], datasets:[{label:'樂觀',data:datasets[2],borderColor:'#28a745',tension:0.3},{label:'中立',data:datasets[1],borderColor:'#3498db',tension:0.3},{label:'悲觀',data:datasets[0],borderColor:'#d9534f',tension:0.3}]}, options:{plugins:{legend:{display:false}}, scales:{y:{display:false}}} });
+        let h = `<table style="width:100%; text-align:center;"><thead><tr><th>年份</th><th>悲觀</th><th>中立</th><th>樂觀</th></tr></thead><tbody>`;
+        [1,3,5,10].forEach((y, i) => { h += `<tr><td>${y}年</td><td class="neg">${sym}${Math.round(datasets[0][i+1]*r).toLocaleString()}</td><td class="pos">${sym}${Math.round(datasets[1][i+1]*r).toLocaleString()}</td><td class="pos" style="color:green">${sym}${Math.round(datasets[2][i+1]*r).toLocaleString()}</td></tr>`; });
+        document.getElementById('btc-proj-table').innerHTML = h + `</tbody></table>`;
+    }
+
+    function calcBTCStrategy() {
+        if(btcData.length === 0) return alert("請先新增一筆紀錄");
+        const last = btcData[0].p, diff = (apiPrices.bitcoin.usd - last)/last;
+        const th = parseFloat(document.getElementById('btc-th').value)/100 || 0.07;
+        const adv = diff > th ? 500 : (diff < -th ? 2000 : 1000);
+        document.getElementById('btc-adv').innerText = adv; document.getElementById('btc-hint').style.display='block';
+    }
+
+    function updateBTC(i, f, v) { btcData[i][f] = v; saveAll(); }
+    function updateManual(type, key, f, v) { 
+        const val = parseFloat(v);
+        if(type==='cry') cryData[key][f]=val; 
+        if(type==='tw') twData[key][f]=val; 
+        if(type==='us') usData[key][f]=val; 
+        saveAll(); 
+    }
+
+    function saveManualAsset(type) {
+        let name = document.getElementById(type + '-sel').value;
+        if(name === 'custom') name = document.getElementById(type + '-custom').value;
+        if(!name) return alert("請輸入名稱");
+        
+        let qPrefix = type==='cry'?'c':(type==='tw'?'tw':'us');
+        let qty = parseFloat(document.getElementById(qPrefix + '-q').value);
+        let cost = parseFloat(document.getElementById(qPrefix + '-c').value);
+
+        if(!qty || isNaN(cost)) return alert("請輸入數量與成本");
+
+        if(type==='cry') cryData[name] = {q: qty, c: cost};
+        if(type==='tw') twData[name] = {q: qty, c: cost};
+        if(type==='us') usData[name] = {q: qty, c: cost};
+        saveAll();
+        
+        // 清空輸入
+        document.getElementById(qPrefix + '-q').value = '';
+        document.getElementById(qPrefix + '-c').value = '';
+        if(document.getElementById(type+'-custom')) document.getElementById(type+'-custom').value = '';
+    }
+
+    function saveAll() { localStorage.setItem('ultra_btc', JSON.stringify(btcData)); localStorage.setItem('ultra_cry', JSON.stringify(cryData)); localStorage.setItem('ultra_tw', JSON.stringify(twData)); localStorage.setItem('ultra_us', JSON.stringify(usData)); renderAll(); }
+    function addBTCRecord() { btcData.unshift({d: new Date().toISOString().split('T')[0], p: apiPrices.bitcoin.usd, a: 1000}); saveAll(); }
+    function delItem(type, key) { if(confirm("確定刪除?")) { if(type==='btc') btcData.splice(key, 1); if(type==='cry') delete cryData[key]; if(type==='tw') delete twData[key]; if(type==='us') delete usData[key]; saveAll(); } }
+    function switchTab(id) { document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active')); document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active')); document.getElementById(id).classList.add('active'); event.currentTarget.classList.add('active'); renderAll(); }
+    function setCurrency(c) { currency = c; document.getElementById('btn-usd').classList.toggle('active', c==='USD'); document.getElementById('btn-twd').classList.toggle('active', c==='TWD'); renderAll(); }
+    function exportData() { prompt("全選複製備份代碼：", btoa(encodeURIComponent(JSON.stringify({b:btcData, c:cryData, t:twData, u:usData})))); }
+    function importData() { const c = prompt("貼上還原代碼："); if(c){ try { const d = JSON.parse(decodeURIComponent(atob(c))); btcData=d.b; cryData=d.c; twData=d.t; usData=d.u; saveAll(); alert("成功！"); } catch(e){alert("代碼錯誤");} } }
+
+    fetchData();
+    setInterval(fetchData, 60000);
+</script>
+</body>
+</html>
